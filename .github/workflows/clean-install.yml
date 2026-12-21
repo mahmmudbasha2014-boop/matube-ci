@@ -16,8 +16,10 @@ jobs:
       - name: fetch the exact apk and prove it is the same file
         run: |
           set -e
-          ID=1aayqzrXtF2kQdQUtuu7Iw2-R9U0tU_20
-          curl -fsSL --max-time 300 -o /tmp/matube-trial.apk "https://drive.usercontent.google.com/download?id=$ID&export=download&confirm=t" || curl -fsSL --max-time 300 -o /tmp/matube-trial.apk "https://drive.google.com/uc?export=download&id=$ID"
+          # a release asset in apps-releases, where his apks already live: the Drive link answers with an
+          # html page for a file this size (918856 bytes, md5 f49dff6d...), which is why the first run stopped
+          URL="https://github.com/mahmmudbasha2014-boop/apps-releases/releases/download/matube-trial-2.0-b/matube-2.0-trial-b.apk"
+          curl -fsSL --max-time 300 -o /tmp/matube-trial.apk "$URL"
           ls -l /tmp/matube-trial.apk
           GOT=$(md5sum /tmp/matube-trial.apk | cut -d' ' -f1)
           echo "md5=$GOT"
