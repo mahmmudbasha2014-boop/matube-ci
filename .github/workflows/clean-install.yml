@@ -1,0 +1,41 @@
+name: clean install
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: kvm
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      # the apk is the file that was sent to Mahmoud, fetched at run time; it is never committed here
+      - name: fetch the exact apk and prove it is the same file
+        run: |
+          set -e
+          ID=1aayqzrXtF2kQdQUtuu7Iw2-R9U0tU_20
+          curl -fsSL --max-time 300 -o /tmp/matube-trial.apk "https://drive.usercontent.google.com/download?id=$ID&export=download&confirm=t" || curl -fsSL --max-time 300 -o /tmp/matube-trial.apk "https://drive.google.com/uc?export=download&id=$ID"
+          ls -l /tmp/matube-trial.apk
+          GOT=$(md5sum /tmp/matube-trial.apk | cut -d' ' -f1)
+          echo "md5=$GOT"
+          if [ "$GOT" != "32720fb9c827547470681906b8bad637" ]; then echo "the downloaded file is not the apk that was sent (md5 $GOT)"; exit 1; fi
+      - name: emu
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash ci/clean-install.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: clean-install
+          path: |
+            result.txt
+            first10s.txt
+            *.png
