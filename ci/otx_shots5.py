@@ -80,7 +80,7 @@ def main():
     shot("a-home"); dump("a-home")
 
     # the player, opened the way Android hands a video link to the app
-    log("deeplink:", adb('shell am start -W -a android.intent.action.VIEW -d "%s"' % VIDEO))
+    log("deeplink (explicit activity):", adb('shell am start -W -n org.opentubex.app/.ExternalMediaLinkActivity -a android.intent.action.VIEW -d "%s"' % VIDEO))
     time.sleep(20)
     ok = shot("b-player"); dump("b-player")
     log("player captured:", ok)
