@@ -32,7 +32,7 @@ jobs:
           profile: pixel_5
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: python3 ci/otx_shots4.py
+          script: python3 ci/otx_shots5.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
