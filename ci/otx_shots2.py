@@ -76,13 +76,29 @@ def main():
     if not tap(nodes, r"start fresh"):
         tapxy(0.5, 0.611, "start-fresh-fallback")
     time.sleep(8)
+    nodes = dump("a2-wizard")
+    shot("a2-wizard")
+    # first run walks through a setup wizard (theme, region, landing page); skip it
+    for step in range(4):
+        if tap(nodes, r"^skip$"):
+            time.sleep(6); break
+        if tap(nodes, r"^next$"):
+            time.sleep(4); nodes = dump("a3-wizard-next"); continue
+        log("no skip/next button on step", step); break
+    time.sleep(6)
     shot("b-home-light"); nodes = dump("b-home-light")
 
     # the five tabs of the bottom bar, left to right
+    import hashlib
+    seen = {}
     for name, fx in (("subs", 0.304), ("playlists", 0.500), ("history", 0.696), ("more", 0.892)):
         tapxy(fx, 0.928, name)
-        time.sleep(7)
+        time.sleep(8)
         shot("c-tab-" + name); dump("c-tab-" + name)
+        h = hashlib.md5(open(os.path.join(OUT, "c-tab-" + name + ".png"), "rb").read()).hexdigest()
+        if h in seen:
+            log("WARNING: tab %s looks identical to %s (same md5)" % (name, seen[h]))
+        seen[h] = name
     tapxy(0.107, 0.928, "home")
     time.sleep(6)
 
