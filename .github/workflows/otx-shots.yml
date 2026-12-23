@@ -1,0 +1,40 @@
+name: otx-shots
+on:
+  push:
+    branches: [ci/otx]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: kvm
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: fetch the opentubex apk
+        run: |
+          set -e
+          URL="https://github.com/OpenTubeX/OpenTubeX/releases/download/v0.39.1-beta/org.opentubex.app-0.39.1-beta-x86_64.apk"
+          curl -fsSL --max-time 600 -o /tmp/otx.apk "$URL"
+          ls -l /tmp/otx.apk; md5sum /tmp/otx.apk
+      - name: emulator: install opentubex and photograph it
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: python3 ci/otx_explore.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: otx-shots
+          path: |
+            shots/
+            otx-log.txt
