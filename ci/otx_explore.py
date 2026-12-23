@@ -93,6 +93,7 @@ def main():
 
     log("install:", adb("install -r -g " + APK, timeout=300))
     log("version:", adb("shell dumpsys package %s | grep -E 'versionName|versionCode' | head -4" % PKG))
+    log("webview:", adb("shell dumpsys webviewupdate | grep -iE 'Current WebView package|versionName' | head -4"))
     act = adb("shell cmd package resolve-activity --brief %s" % PKG).strip().splitlines()[-1].strip()
     log("activity:", act)
     adb("logcat -c")
@@ -100,6 +101,12 @@ def main():
     time.sleep(15)
     shot("00-first-screen")
     nodes = dump("00-first-screen"); show(nodes, "00-first-screen")
+
+    # opentubex refuses to run on an old system webview; record that instead of guessing
+    old = find(nodes, r"webview.*(old|update|outdated)", clickable_only=False)
+    if old:
+        log("WEBVIEW TOO OLD for opentubex:", old[0]["text"][:120])
+        log("webview state:", adb("shell dumpsys webviewupdate | grep -iE 'Current WebView package|versionName|valid' | head -6"))
 
     # an onboarding sheet, if the app shows one
     for pat in (r"accept|agree|continue|get started|i understand|skip|done|ok|next|allow"):
