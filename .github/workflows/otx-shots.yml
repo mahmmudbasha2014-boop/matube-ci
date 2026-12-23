@@ -21,7 +21,7 @@ jobs:
           URL="https://github.com/OpenTubeX/OpenTubeX/releases/download/v0.39.1-beta/org.opentubex.app-0.39.1-beta-x86_64.apk"
           curl -fsSL --max-time 600 -o /tmp/otx.apk "$URL"
           ls -l /tmp/otx.apk; md5sum /tmp/otx.apk
-      - name: emulator: install opentubex and photograph it
+      - name: "emulator: install opentubex and photograph it"
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
