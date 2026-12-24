@@ -31,8 +31,8 @@ jobs:
           arch: x86_64
           profile: pixel_5
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: python3 ci/otx_shots5.py
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 4096 -camera-back none -camera-front none
+          script: python3 ci/otx_player2.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
