@@ -113,7 +113,8 @@ def _dump(n):
         x1, y1, x2, y2 = map(int, m)
         out.append(dict(text=nd.get("text", ""), desc=nd.get("content-desc", ""),
                         cls=nd.get("class", ""), clickable=nd.get("clickable") == "true",
-                        cx=(x1 + x2) // 2, cy=(y1 + y2) // 2))
+                        cx=(x1 + x2) // 2, cy=(y1 + y2) // 2,
+                        x1=x1, y1=y1, x2=x2, y2=y2))
     log("--- nodes %s (%d)" % (n, len(out)))
     for i, x in enumerate(out):
         if x["text"] or x["desc"]:
@@ -176,14 +177,22 @@ def player_from_home(tag):
     for x in nodes:
         if (x["clickable"] and x["text"] and not chrome.match(x["text"].strip())
                 and 300 < x["cy"] < 2100 and len(x["text"]) > 8):
-            log("video card:", x["text"][:60], "at", x["cx"], x["cy"])
-            adb("shell input tap %d %d" % (x["cx"], x["cy"]))
-            time.sleep(18)
-            ok = shot(tag + "-watch")
-            dump(tag + "-watch")
-            tap(dump(tag + "-watch2"), r"^play$|^تشغيل$")
-            time.sleep(16)
-            return shot(tag + "-player") or ok
+            # hit the thumbnail, not the channel line: a tap on the channel name opens the
+            # collaborators sheet instead of the player
+            tx, ty = x["cx"], int(x["y1"] + 0.18 * (x["y2"] - x["y1"]))
+            log("video card:", x["text"][:60], "tap", tx, ty, "bounds", x["x1"], x["y1"], x["x2"], x["y2"])
+            adb("shell input tap %d %d" % (tx, ty))
+            ok = False
+            for i, wait in enumerate((2, 2, 3, 4, 6, 10)):
+                time.sleep(wait)
+                if shot("%s-player-%d" % (tag, i)):
+                    ok = True
+                if not alive():
+                    log("device gone after opening the video")
+                    break
+            if alive():
+                dump(tag + "-player")
+            return ok
     log("no video card found on home")
     return False
 
