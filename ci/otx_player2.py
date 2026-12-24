@@ -49,7 +49,7 @@ def adb(c, t=240):
 
 
 def alive():
-    return "device" in adb("get-state", 30)
+    return adb("get-state", 30).strip() == "device"
 
 
 def ensure():
@@ -87,7 +87,17 @@ def shot(n):
     return False
 
 
-def dump(n):
+def dump(n, tries=4, minimum=12):
+    for i in range(tries):
+        nodes = _dump(n)
+        if len(nodes) >= minimum:
+            return nodes
+        log("only %d nodes in %s, retry %d" % (len(nodes), n, i + 1))
+        time.sleep(6)
+    return nodes
+
+
+def _dump(n):
     adb("shell uiautomator dump /sdcard/ui.xml", 120)
     adb("pull /sdcard/ui.xml %s/%s.xml" % (OUT, n), 120)
     try:
@@ -179,10 +189,19 @@ def player_from_home(tag):
 
 
 def player_deeplink(tag):
-    log("deeplink:", adb('shell am start -W -a android.intent.action.VIEW -d "%s" -n %s/.MainActivity' % (VIDEO_URL, PKG), 180))
-    time.sleep(20)
-    ok = shot(tag + "-player-deeplink")
-    dump(tag + "-player-deeplink")
+    """Video decode kills this emulator image, so shoot early and often: the first frame that lands is
+    the reference."""
+    log("deeplink:", adb('shell am start -a android.intent.action.VIEW -d "%s" -n %s/.MainActivity' % (VIDEO_URL, PKG), 180))
+    ok = False
+    for i, wait in enumerate((3, 3, 4, 6, 10)):
+        time.sleep(wait)
+        if shot("%s-player-deeplink-%d" % (tag, i)):
+            ok = True
+        if not alive():
+            log("device gone after the player deeplink")
+            break
+    if alive():
+        dump(tag + "-player-deeplink")
     return ok
 
 
@@ -228,24 +247,12 @@ def main():
     shot("b-home")
     dump("b-home")
 
-    got_player = False
-    try:
-        got_player = player_from_home("p1")
-    except Exception as e:
-        log("player_from_home failed", e)
-    if not got_player and ensure():
-        try:
-            got_player = player_deeplink("p2")
-        except Exception as e:
-            log("player_deeplink failed", e)
-    log("PLAYER CAPTURED:", got_player)
-
+    # search first: it never touches video decode, so nothing can take the device away before it lands
     got_search = False
-    if ensure():
-        try:
-            got_search = search_deeplink("s1")
-        except Exception as e:
-            log("search_deeplink failed", e)
+    try:
+        got_search = search_deeplink("s1")
+    except Exception as e:
+        log("search_deeplink failed", e)
     if not got_search and ensure():
         try:
             got_search = search_by_typing("s2")
@@ -253,19 +260,19 @@ def main():
             log("search_by_typing failed", e)
     log("SEARCH CAPTURED:", got_search)
 
-    adb("shell cmd uimode night yes")
-    time.sleep(6)
+    # the player last, because opening a video is what kills this emulator image
+    got_player = False
     if ensure():
         try:
-            player_from_home("d1")
+            got_player = player_from_home("p1")
         except Exception as e:
-            log("dark player failed", e)
-        if ensure():
-            try:
-                search_deeplink("d2") or search_by_typing("d3")
-            except Exception as e:
-                log("dark search failed", e)
-    adb("shell cmd uimode night no")
+            log("player_from_home failed", e)
+    if not got_player and ensure():
+        try:
+            got_player = player_deeplink("p2")
+        except Exception as e:
+            log("player_deeplink failed", e)
+    log("PLAYER CAPTURED:", got_player)
     log("done")
 
 
