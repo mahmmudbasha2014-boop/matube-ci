@@ -173,10 +173,11 @@ def player_from_home(tag):
         nodes = dump(tag + "-home-feed")
     shot(tag + "-home")
     chrome = re.compile(r"^(home|subscriptions|playlists|history|more|notifications|settings|quick settings|"
-                        r"tab organizer.*|go to home|open search container|customize home|keep disabled.*)$", re.I)
+                        r"tab organizer.*|go to home|open search container|customize home|keep disabled.*|"
+                        r"subscribe.*|subscribed|unsubscribe|share|save|like.*|watch later.*|add to queue.*)$", re.I)
     for x in nodes:
         if (x["clickable"] and x["text"] and not chrome.match(x["text"].strip())
-                and 300 < x["cy"] < 2100 and len(x["text"]) > 8):
+                and 300 < x["cy"] < 2100 and len(x["text"]) >= 15 and (x["x2"] - x["x1"]) > 400):
             # hit the thumbnail, not the channel line: a tap on the channel name opens the
             # collaborators sheet instead of the player
             tx, ty = x["cx"], int(x["y1"] + 0.18 * (x["y2"] - x["y1"]))
