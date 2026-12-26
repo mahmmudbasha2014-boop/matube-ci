@@ -100,11 +100,28 @@ def main():
     q = adb("shell content query --uri content://media/external/video/media --projection _id:_display_name", 120)
     log("query:", q.strip()[:600])
 
-    # .Player is android:exported="false", so it cannot be started from a shell. Go in the way a
-    # person does: the app's own "files" shortcut opens الملفات, and the clip is tapped there.
-    adb("logcat -c", 60)
+    # The app has no READ_MEDIA_* permission, so الملفات only ever lists what matube itself saved.
+    # So: hand the app a direct link, let it download the clip, then play it from الملفات.
+    CLIP_URL = "https://raw.githubusercontent.com/mahmmudbasha2014-boop/matube-ci/ci/player/fixtures/clip.mp4"
+    log("view intent:", adb('shell am start -W -a android.intent.action.VIEW -d "%s" -n %s/.Main' % (CLIP_URL, PKG), 180))
+    time.sleep(10)
+    shot("v0-sheet")
+    nodes = dump("v0-sheet")
+    tapped = False
+    for n in nodes:
+        t = (n["text"] or "")
+        if n["clickable"] and ("تحميل" in t or "نزّل" in t or "تنزيل" in t):
+            log("tap download:", t[:40], n["cx"], n["cy"])
+            adb("shell input tap %d %d" % (n["cx"], n["cy"]))
+            tapped = True
+            break
+    if not tapped:
+        log("no download button in the sheet")
+    time.sleep(90)
+    shot("v1-after-download")
+
     log("files tab:", adb("shell am start -W -n %s/.Main --es shortcut files" % PKG, 180))
-    time.sleep(12)
+    time.sleep(10)
     shot("f0-files")
     nodes = dump("f0-files")
     hit = None
@@ -113,8 +130,8 @@ def main():
             hit = n
             break
     if hit is None:
-        log("the clip is not listed in الملفات; stopping")
-        log(adb("logcat -d -t 200 | grep -iE 'matube|downloader|MediaStore'", 120)[:2000])
+        log("the clip is still not listed in الملفات; stopping")
+        log(adb("logcat -d -t 300 | grep -iE 'matube|downloader|youtube-dl|AndroidRuntime'", 120)[:3000])
         return
     log("tap the clip:", hit["text"][:40], hit["cx"], hit["cy"])
     adb("shell input tap %d %d" % (hit["cx"], hit["cy"]))
