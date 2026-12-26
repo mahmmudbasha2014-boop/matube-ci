@@ -91,11 +91,11 @@ def main():
     dump("m1-home")
 
     # search: the magnifier in the top bar, then a real query through NewPipe
-    tap(435, 78, "search-icon")
+    tap(400, 148, "search-icon")
     time.sleep(5)
     shot("m2-search")
     dump("m2-search")
-    tap(540, 200, "search-field")
+    tap(500, 380, "search-field")
     time.sleep(2)
     adb("shell input text 'nature%sdocumentary'" % "\\ ")
     time.sleep(2)
@@ -105,22 +105,18 @@ def main():
     dump("m3-results")
 
     # settings behind the gear
-    adb("shell input keyevent 4")
-    time.sleep(3)
-    tap(180, 78, "gear")
+    tap(178, 148, "gear")
     time.sleep(6)
     shot("m4-settings")
     dump("m4-settings")
 
     # subscriptions, the second tab
-    adb("shell input keyevent 4")
-    time.sleep(3)
-    tap(310, 2274, "subs-tab")
+    tap(307, 2185, "subs-tab")
     time.sleep(6)
     shot("m5-subs")
     dump("m5-subs")
 
-    tap(112, 2274, "home-tab")
+    tap(111, 2185, "home-tab")
     time.sleep(5)
     shot("m6-home-again")
     log("done")
