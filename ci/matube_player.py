@@ -92,19 +92,14 @@ def main():
 
     adb("shell mkdir -p /sdcard/Movies/matube")
     log("push:", adb("push %s /sdcard/Movies/matube/clip.mp4" % CLIP, 180))
-    log("scan:", adb('shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Movies/matube/clip.mp4', 120))
-    time.sleep(4)
-    # no --where: the quotes do not survive adb's shell, so read every video row and take the last
+    # get the clip into the media store: try every scan route and keep the one that lands
+    log("scan broadcast:", adb('shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Movies/matube/clip.mp4', 120))
+    log("scan call:", adb("shell content call --uri content://media/external/file --method scan_file --arg /sdcard/Movies/matube/clip.mp4", 120))
+    log("scan cmd:", adb("shell cmd media_provider scan /sdcard/Movies/matube/clip.mp4", 120))
+    time.sleep(6)
     q = adb("shell content query --uri content://media/external/video/media --projection _id:_display_name", 120)
     log("query:", q.strip()[:600])
-    ids = re.findall(r"_id=(\d+)", q)
-    uri = "content://media/external/video/media/%s" % ids[-1] if ids else ""
-    log("uri:", uri)
-    if not uri:
-        log("the clip never reached the media store; stopping")
-        return
 
-    # every extra stays ASCII and space-free: an Arabic title with spaces split the intent line
     # .Player is android:exported="false", so it cannot be started from a shell. Go in the way a
     # person does: the app's own "files" shortcut opens الملفات, and the clip is tapped there.
     adb("logcat -c", 60)
