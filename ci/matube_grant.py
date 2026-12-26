@@ -135,10 +135,14 @@ def main():
     log("uri:", uri)
 
     adb("shell am force-stop " + PKG)
+    adb("logcat -c", 60)
     time.sleep(2)
     log("player with grant:", adb('shell am start -W --grant-read-uri-permission -a android.intent.action.VIEW -d %s -t "video/*" -n %s/.Player --es uri "%s" --es title "clip.mp4"' % (uri, PKG, uri), 180))
-    time.sleep(5)
+    time.sleep(1)
+    shot("e00-toast")
+    time.sleep(4)
     nodes = dump("e0-player")
+    log("player log:", adb("shell logcat -d -v brief | grep -iE 'MediaPlayer|VideoView|MediaCodec|NuPlayer|setDataSource|Permission|app.mahmoud' | tail -40", 120)[:3000])
     log("duration:", [n["text"] for n in nodes if "/" in (n["text"] or "") and ":" in (n["text"] or "")])
     shot("e0-player")
     time.sleep(4)
@@ -156,7 +160,7 @@ def main():
     log("duration after restart:", [n["text"] for n in nodes_r if "/" in (n["text"] or "") and ":" in (n["text"] or "")])
     shot("g0-restart")
 
-    btn = find(nodes, "\u0634\u063a")
+    btn = find(nodes, "\u0627\u0644\u0646\u0638\u0627\u0645")
     if btn is not None:
         log("tap system-player button:", btn["cx"], btn["cy"])
         adb("shell input tap %d %d" % (btn["cx"], btn["cy"]))
