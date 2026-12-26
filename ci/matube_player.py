@@ -111,14 +111,20 @@ def main():
     log("app uid:", uid or "unknown")
 
     adb("push %s /data/local/tmp/clip.mp4" % CLIP, 180)
-    dest = "/data/data/%s/files/clip.mp4" % PKG
-    log("copy into app dir:", adb('shell "mkdir -p /data/data/%s/files && cp /data/local/tmp/clip.mp4 %s && chmod 660 %s"' % (PKG, dest, dest), 180))
+    # Two candidate locations. MediaPlayer hands the fd to the media server, which cannot read
+    # another app's /data/data, so the app's own *external* files dir is the one that should work;
+    # the internal dir is kept as the fallback that at least proves the screen renders.
+    ext = "/storage/emulated/0/Android/data/%s/files/clip.mp4" % PKG
+    inn = "/data/data/%s/files/clip.mp4" % PKG
+    log("copy ext:", adb('shell "mkdir -p /storage/emulated/0/Android/data/%s/files && cp /data/local/tmp/clip.mp4 %s && chmod 660 %s"' % (PKG, ext, ext), 180))
+    log("copy inn:", adb('shell "mkdir -p /data/data/%s/files && cp /data/local/tmp/clip.mp4 %s && chmod 660 %s"' % (PKG, inn, inn), 180))
     if uid:
-        log("chown:", adb("shell chown %s:%s %s" % (uid, uid, dest), 120))
-    log("ls:", adb("shell ls -l %s" % dest, 60))
+        log("chown:", adb("shell chown %s:%s %s %s" % (uid, uid, ext, inn), 120))
+    log("ls ext:", adb("shell ls -l %s" % ext, 60))
+    log("ls inn:", adb("shell ls -l %s" % inn, 60))
+    uri = "file://" + ext
 
     # open the player the way Main.openMedia() does, but from root (the activity is not exported)
-    uri = "file://" + dest
     start = 'shell am start -W -n %s/.Player --es uri "%s" --es title "clip.mp4"' % (PKG, uri)
     log("start player:", adb(start, 180))
     time.sleep(3)
@@ -142,6 +148,18 @@ def main():
         time.sleep(3)
     # replay from the start so the shots land on frames, not on a finished clip
     log("restart player:", adb(start, 180))
+    time.sleep(4)
+    nodes = dump("p-duration-check")
+    dur = [n["text"] for n in nodes if "/" in (n["text"] or "") and ":" in (n["text"] or "")]
+    log("duration readout:", dur)
+    if not any(not t.strip().startswith("0:00 / 0:00") for t in dur):
+        log("still 0:00 / 0:00 with the external path; trying the internal one")
+        adb('shell am force-stop %s' % PKG)
+        time.sleep(2)
+        adb('shell am start -W -n %s/.Player --es uri "file://%s" --es title "clip.mp4"' % (PKG, inn), 180)
+        time.sleep(4)
+        nodes = dump("p-duration-check2")
+        log("duration readout 2:", [n["text"] for n in nodes if "/" in (n["text"] or "") and ":" in (n["text"] or "")])
     for i, wait in enumerate((2, 2, 2, 3)):
         time.sleep(wait)
         shot("p%d-player" % i)
