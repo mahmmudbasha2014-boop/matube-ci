@@ -127,7 +127,9 @@ def main():
     log("tap save:", save["cx"], save["cy"])
     adb("shell input tap %d %d" % (save["cx"], save["cy"]))
     time.sleep(8)
+    shot("a1-after-save")
     log("media rows owned by the app:", adb("shell content query --uri content://media/external/video/media --projection _id:_display_name:owner_package_name 2>&1 | tail -5", 120))
+    log("save errors:", adb("shell logcat -d -t 300 | grep -iE 'MediaStore|SecurityException|UninitializedProperty|openInputStream|AndroidRuntime' | tail -20", 120)[:2500])
 
     # 2) open it from الملفات, the way a user does - this hands the player a content:// Uri
     adb("shell am force-stop " + PKG)
