@@ -98,6 +98,7 @@ def main():
     log("sdk:", adb("shell getprop ro.build.version.sdk", 60))
     log("install:", adb("install -r -g " + APK, 500))
     log("root:", adb("root", 120))
+    log("uid:", adb("shell pm list packages -U | grep %s" % PKG, 120))
     time.sleep(3)
     adb("wait-for-device", 200)
 
@@ -124,7 +125,16 @@ def main():
     for name, _ in CLIPS:
         ext = "/storage/emulated/0/Android/data/%s/files/clip-%s.mp4" % (PKG, name)
         adb('shell "mkdir -p /storage/emulated/0/Android/data/%s/files"' % PKG)
-        log("copy %s:" % name, adb('shell "cp /sdcard/Movies/matube/clip-%s.mp4 %s && chmod 660 %s"' % (name, ext, ext), 120))
+        # mode 666 and an explicit chown: a root-owned 660 file is unreadable by the app, which
+        # is the most likely reason the last run sat at 0:00 / 0:00 while the system player played
+        uid = ""
+        m = re.search(r"uid:(\d+)", adb("shell pm list packages -U | grep %s" % PKG, 120))
+        if m:
+            uid = m.group(1)
+        log("copy %s:" % name, adb('shell "cp /sdcard/Movies/matube/clip-%s.mp4 %s && chmod 666 %s"' % (name, ext, ext), 120))
+        if uid:
+            log("chown %s:" % name, adb("shell chown %s:%s %s" % (uid, uid, ext), 120))
+        log("ls %s:" % name, adb("shell ls -l %s" % ext, 60))
         adb("shell am force-stop " + PKG)
         time.sleep(2)
         log("matube %s:" % name, adb('shell am start -W -n %s/.Player --es uri "file://%s" --es title "clip-%s.mp4"' % (PKG, ext, name), 180))
