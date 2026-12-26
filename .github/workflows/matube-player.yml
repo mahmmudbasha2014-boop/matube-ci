@@ -21,7 +21,7 @@ jobs:
           URL="https://github.com/mahmmudbasha2014-boop/apps-releases/releases/download/matube-1.21/matube-1.21.apk"
           curl -fsSL --max-time 600 -o /tmp/matube.apk "$URL"
           ls -l /tmp/matube.apk; md5sum /tmp/matube.apk
-      - name: "emulator: play a local clip in matube's own player"
+      - name: "emulator: control test - system player vs matube player"
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -30,7 +30,7 @@ jobs:
           profile: pixel_5
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 4096
-          script: python3 ci/matube_player.py
+          script: python3 ci/matube_control.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
