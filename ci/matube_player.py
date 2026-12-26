@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""The matube player on a real emulator, playing a real local file.
+"""The matube player on a real emulator, playing a real local file ("player verification").
 
-The emulator image dies when a network video is decoded; a 4-second local clip in matube's own
-folder is the smallest thing that answers "does the player work". The file is pushed into
-Movies/matube, scanned, and then the player is opened the way the app opens it - an explicit
-intent with the content URI and the title.
+Why it is done this way:
+  * matube downloads with the youtube-dl engine, which ships arm64-v8a binaries only, so a real
+    download cannot complete on an x86_64 emulator. That is why the download route was dropped.
+  * The app has no READ_MEDIA_* permission on purpose (its files tab lists only what it saved
+    itself), so a clip pushed into Movies/matube is invisible to it.
+  * .Player is android:exported="false" by design, so the shell uid cannot start it.
+So: adb root, drop the clip into the app's own private files dir, and start .Player as root with
+the same extras Main.openMedia() passes ("uri", "title"). The activity, the layout and the video
+decoding are the shipped ones - only the caller differs.
 """
 import os, re, subprocess, time
 import xml.etree.ElementTree as ET
@@ -75,7 +80,7 @@ def dump(n):
             continue
         x1, y1, x2, y2 = map(int, m)
         out.append(dict(text=nd.get("text", ""), desc=nd.get("content-desc", ""),
-                        clickable=nd.get("clickable") == "true",
+                        cls=nd.get("class", ""),
                         cx=(x1 + x2) // 2, cy=(y1 + y2) // 2))
     log("--- %s (%d nodes)" % (n, len(out)))
     for i, x in enumerate(out):
@@ -90,65 +95,43 @@ def main():
         adb("shell settings put global %s 0" % s)
     log("install:", adb("install -r -g " + APK, 500))
 
-    adb("shell mkdir -p /sdcard/Movies/matube")
-    log("push:", adb("push %s /sdcard/Movies/matube/clip.mp4" % CLIP, 180))
-    # get the clip into the media store: try every scan route and keep the one that lands
-    log("scan broadcast:", adb('shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Movies/matube/clip.mp4', 120))
-    log("scan call:", adb("shell content call --uri content://media/external/file --method scan_file --arg /sdcard/Movies/matube/clip.mp4", 120))
-    log("scan cmd:", adb("shell cmd media_provider scan /sdcard/Movies/matube/clip.mp4", 120))
-    time.sleep(6)
-    q = adb("shell content query --uri content://media/external/video/media --projection _id:_display_name", 120)
-    log("query:", q.strip()[:600])
-
-    # The app has no READ_MEDIA_* permission, so الملفات only ever lists what matube itself saved.
-    # So: hand the app a direct link, let it download the clip, then play it from الملفات.
-    CLIP_URL = "https://raw.githubusercontent.com/mahmmudbasha2014-boop/matube-ci/ci/player/fixtures/clip.mp4"
-    log("view intent:", adb('shell am start -W -a android.intent.action.VIEW -d "%s" -n %s/.Main' % (CLIP_URL, PKG), 180))
-    time.sleep(10)
-    shot("v0-sheet")
-    nodes = dump("v0-sheet")
-    tapped = False
-    for n in nodes:
-        t = (n["text"] or "")
-        # the sheet also has "تحميل الترجمة": only the red button is exactly "تحميل"
-        # the sheet's buttons are plain views in the dump: text match only
-        if t.strip() == "تحميل":
-            log("tap download:", t[:40], n["cx"], n["cy"])
-            adb("shell input tap %d %d" % (n["cx"], n["cy"]))
-            tapped = True
-            break
-    if not tapped:
-        log("no تحميل node, falling back to its position in the sheet")
-        adb("shell input tap 677 1679")
-    time.sleep(90)
-    shot("v1-after-download")
-    adb("shell input keyevent 4")   # close the sheet if it is still up
+    # root: the emulator is a google_apis image, adbd can restart as root
+    log("root:", adb("root", 120))
     time.sleep(3)
+    adb("wait-for-device", 200)
+    log("whoami:", adb("shell whoami", 60))
 
-    log("files tab:", adb("shell am start -W -n %s/.Main --es shortcut files" % PKG, 180))
-    time.sleep(10)
-    shot("f0-files")
-    nodes = dump("f0-files")
-    hit = None
-    for n in nodes:
-        if "clip" in (n["text"] or "").lower():
-            hit = n
-            break
-    if hit is None:
-        log("the clip is still not listed in الملفات; stopping")
-        log(adb("logcat -d -t 300 | grep -iE 'matube|downloader|youtube-dl|AndroidRuntime'", 120)[:3000])
-        return
-    log("tap the clip:", hit["text"][:40], hit["cx"], hit["cy"])
-    adb("shell input tap %d %d" % (hit["cx"], hit["cy"]))
-    for i, wait in enumerate((8, 5, 6, 8)):
+    uid = ""
+    d = adb("shell dumpsys package %s | grep -m1 userId=" % PKG, 120)
+    m = re.search(r"userId=(\d+)", d)
+    if m:
+        uid = m.group(1)
+    log("app uid:", uid or "unknown")
+
+    adb("push %s /data/local/tmp/clip.mp4" % CLIP, 180)
+    dest = "/data/data/%s/files/clip.mp4" % PKG
+    log("copy into app dir:", adb('shell "mkdir -p /data/data/%s/files && cp /data/local/tmp/clip.mp4 %s && chmod 660 %s"' % (PKG, dest, dest), 180))
+    if uid:
+        log("chown:", adb("shell chown %s:%s %s" % (uid, uid, dest), 120))
+    log("ls:", adb("shell ls -l %s" % dest, 60))
+
+    # open the player the way Main.openMedia() does, but from root (the activity is not exported)
+    uri = "file://" + dest
+    log("start player:", adb('shell am start -W -n %s/.Player --es uri "%s" --es title "clip.mp4"' % (PKG, uri), 180))
+    for i, wait in enumerate((3, 4, 5, 6)):
         time.sleep(wait)
         shot("p%d-player" % i)
-        dump("p%d-player" % i)
+        if i in (0, 2):
+            dump("p%d-player" % i)
         if not alive():
             log("device gone after opening the clip")
             break
+    log("== top activity ==")
+    log(adb("shell dumpsys activity activities | grep -m3 -E 'mResumedActivity|topResumedActivity'", 120))
     log("== crash buffer ==")
     log(adb("logcat -d -b crash -t 120", 120)[:3000])
+    log("== media player errors ==")
+    log(adb("logcat -d -t 400 | grep -iE 'MediaPlayer|VideoView|Player|AndroidRuntime|SecurityException'", 120)[:3000])
     log("done")
 
 
