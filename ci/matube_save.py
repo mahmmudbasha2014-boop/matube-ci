@@ -116,16 +116,12 @@ def main():
     time.sleep(2)
     log("player:", adb('shell am start -W -n %s/.Player --es uri "file://%s" --es title "clip.mp4"' % (PKG, ext), 180))
     time.sleep(4)
-    nodes = dump("s0-player")
-    save = None
-    for n in nodes:
-        if (n["text"] or "").strip() == "\u062d\u0641\u0638":
-            save = n
-    if save is None:
-        log("no save button; stopping")
-        return
-    log("tap save:", save["cx"], save["cy"])
-    adb("shell input tap %d %d" % (save["cx"], save["cy"]))
+    # uiautomator cannot dump while adbd runs as root, and the player has to be started as root
+    # (it is exported=false). The action row is fixed on this profile and its positions were read
+    # off earlier dumps: the save action sits at (202,982).
+    shot("s0-player")
+    log("tap save at the known position 202,982")
+    adb("shell input tap 202 982")
     time.sleep(3)
     shot("s1-after-save")
     time.sleep(6)
