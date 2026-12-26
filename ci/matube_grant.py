@@ -111,18 +111,25 @@ def main():
     log("whoami:", adb("shell whoami", 60))
     adb("shell mkdir -p /sdcard/Movies/matube")
     log("push:", adb("push %s /sdcard/Movies/matube/clip.mp4" % CLIP, 180))
-    log("scan:", adb("shell content call --uri content://media/external/file --method scan_file --arg /sdcard/Movies/matube/clip.mp4", 120))
-    time.sleep(6)
-    rows = adb("shell content query --uri content://media/external/file --projection _id:_display_name:media_type", 120)
-    log("rows found:", len(rows.splitlines()), "| tail:", rows.strip()[-400:])
     mid = None
-    for line in rows.splitlines():
-        if "clip.mp4" in line:
-            m = re.search(r"_id=(\d+)", line)
-            if m:
-                mid = m.group(1)
+    for attempt in range(8):
+        log("scan %d:" % attempt, adb("shell content call --uri content://media/external/file --method scan_file --arg /sdcard/Movies/matube/clip.mp4", 120).strip()[:120])
+        adb("shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Movies/matube/clip.mp4", 60)
+        time.sleep(5)
+        rows = adb("shell content query --uri content://media/external/file --projection _id:_display_name:media_type", 120)
+        for line in rows.splitlines():
+            if "clip.mp4" in line:
+                mm = re.search(r"_id=(\d+)", line)
+                if mm:
+                    mid = mm.group(1)
+                    log("clip row:", mid)
+                    break
+        if mid:
+            break
+        log("not indexed yet (%d rows)" % len(rows.splitlines()))
     if not mid:
-        log("no row for clip.mp4; stopping")
+        log("the scanner never indexed clip.mp4; stopping")
+        log("done")
         return
     uri = "content://media/external/video/media/%s" % mid
     log("uri:", uri)
