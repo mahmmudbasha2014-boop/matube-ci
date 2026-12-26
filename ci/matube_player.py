@@ -110,13 +110,15 @@ def main():
     tapped = False
     for n in nodes:
         t = (n["text"] or "")
-        if n["clickable"] and ("تحميل" in t or "نزّل" in t or "تنزيل" in t):
+        # the sheet also has "تحميل الترجمة": only the red button is exactly "تحميل"
+        if n["clickable"] and t.strip() == "تحميل":
             log("tap download:", t[:40], n["cx"], n["cy"])
             adb("shell input tap %d %d" % (n["cx"], n["cy"]))
             tapped = True
             break
     if not tapped:
-        log("no download button in the sheet")
+        log("no exact button, falling back to its position in the sheet")
+        adb("shell input tap 708 1613")
     time.sleep(90)
     shot("v1-after-download")
 
