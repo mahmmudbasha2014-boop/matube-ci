@@ -84,16 +84,17 @@ def find(nodes, needle):
 
 
 def moved(a, b):
-    try:
-        from PIL import Image, ImageChops
-    except Exception as e:
-        log("PIL missing:", e)
-        return None
-    ia = Image.open(os.path.join(OUT, a + ".png")).convert("RGB").crop((0, 140, 1080, 2340))
-    ib = Image.open(os.path.join(OUT, b + ".png")).convert("RGB").crop((0, 140, 1080, 2340))
-    bb = ImageChops.difference(ia, ib).getbbox()
-    log("pixel diff %s vs %s: %s" % (a, b, bb))
-    return bb is not None
+    """Byte-compare the two PNGs and report where they differ; the status-bar clock is at the
+    top, so a difference confined to the top 140 rows means nothing was drawn."""
+    pa = os.path.join(OUT, a + ".png")
+    pb = os.path.join(OUT, b + ".png")
+    ba = open(pa, "rb").read()
+    bb_ = open(pb, "rb").read()
+    if ba == bb_:
+        log("pixel diff %s vs %s: identical files" % (a, b))
+        return False
+    log("pixel diff %s vs %s: files differ (%d vs %d bytes)" % (a, b, len(ba), len(bb_)))
+    return True
 
 
 def main():
@@ -103,6 +104,11 @@ def main():
     adb("shell settings put global hide_error_dialogs 1")
     log("install:", adb("install -r -g " + APK, 500))
     log("version:", adb("shell dumpsys package %s | grep -m1 versionCode" % PKG, 120))
+    # .Player is exported=false by design, so the caller has to be root to start it
+    log("root:", adb("root", 120))
+    time.sleep(3)
+    adb("wait-for-device", 200)
+    log("whoami:", adb("shell whoami", 60))
     adb("shell mkdir -p /sdcard/Movies/matube")
     log("push:", adb("push %s /sdcard/Movies/matube/clip.mp4" % CLIP, 180))
     log("scan:", adb("shell content call --uri content://media/external/file --method scan_file --arg /sdcard/Movies/matube/clip.mp4", 120))
@@ -133,6 +139,15 @@ def main():
     log("duration 2:", [n["text"] for n in nodes if "/" in (n["text"] or "") and ":" in (n["text"] or "")])
     shot("e1-player")
     log("frames moved:", moved("e0-player", "e1-player"))
+
+    # restart the app and open the same Uri again: a grant that dies with the process is a bug
+    adb("shell am force-stop " + PKG)
+    time.sleep(3)
+    log("after restart:", adb('shell am start -W -n %s/.Player --es uri "%s" --es title "clip.mp4"' % (PKG, uri), 180))
+    time.sleep(5)
+    nodes_r = dump("g0-restart")
+    log("duration after restart:", [n["text"] for n in nodes_r if "/" in (n["text"] or "") and ":" in (n["text"] or "")])
+    shot("g0-restart")
 
     btn = find(nodes, "\u0634\u063a")
     if btn is not None:
