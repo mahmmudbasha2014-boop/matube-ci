@@ -89,13 +89,22 @@ def main():
     uid = m.group(1) if m else ""
     log("uid:", uid)
 
+    # A file pushed by root keeps a shell/data SELinux label, and the app then gets EACCES even
+    # though the mode and owner are right. Put the source in the app's own internal dir, which
+    # inherits app_data_file, and fix the label of the external copy too.
     ext = "/storage/emulated/0/Android/data/%s/files/clip.mp4" % PKG
+    inn = "/data/data/%s/files/clip.mp4" % PKG
     adb("push %s /data/local/tmp/clip.mp4" % CLIP, 180)
-    adb('shell "mkdir -p /storage/emulated/0/Android/data/%s/files"' % PKG)
-    adb('shell "cp /data/local/tmp/clip.mp4 %s && chmod 666 %s"' % (ext, ext), 120)
+    adb('shell "mkdir -p /storage/emulated/0/Android/data/%s/files /data/data/%s/files"' % (PKG, PKG))
+    adb('shell "cp /data/local/tmp/clip.mp4 %s && cp /data/local/tmp/clip.mp4 %s"' % (ext, inn), 120)
     if uid:
-        adb("shell chown %s:%s %s" % (uid, uid, ext), 120)
-    log("source md5(first 1024):", adb("shell \"head -c 1024 %s | md5sum\"" % ext, 60).strip())
+        adb("shell chown %s:%s %s %s" % (uid, uid, ext, inn), 120)
+    adb("shell chmod 660 %s %s" % (ext, inn), 60)
+    adb("shell restorecon -R /data/data/%s/files" % PKG, 60)
+    adb("shell restorecon -R /storage/emulated/0/Android/data/%s/files" % PKG, 60)
+    log("labels:", adb("shell ls -Z %s %s" % (ext, inn), 60).strip())
+    log("source md5(first 1024):", adb("shell \"head -c 1024 %s | md5sum\"" % inn, 60).strip())
+    ext = inn
 
     adb("shell am force-stop " + PKG)
     adb("logcat -c", 60)
