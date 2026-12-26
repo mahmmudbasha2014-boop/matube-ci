@@ -21,16 +21,16 @@ jobs:
           URL="https://github.com/mahmmudbasha2014-boop/apps-releases/releases/download/matube-1.21/matube-1.21.apk"
           curl -fsSL --max-time 600 -o /tmp/matube.apk "$URL"
           ls -l /tmp/matube.apk; md5sum /tmp/matube.apk
-      - name: "emulator: control test - system player vs matube player"
+      - name: "emulator: api 31 decode test - small and big clip, system player and matube"
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 31
           target: google_apis
           arch: x86_64
           profile: pixel_5
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 4096
-          script: python3 ci/matube_control.py
+          script: python3 ci/matube_decode.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
