@@ -105,13 +105,25 @@ def main():
     dump("m3-results")
 
     # settings behind the gear
-    tap(178, 148, "gear")
+    tap(178, 160, "gear")
     time.sleep(6)
     shot("m4-settings")
-    dump("m4-settings")
+    nodes = dump("m4-settings")
+    if not any("الإعدادات" in (n["text"] or "") for n in nodes):
+        log("gear tap did not open settings, going through the More sheet")
+        tap(111, 2185, "more-tab")
+        time.sleep(5)
+        nodes = dump("m4b-more")
+        for n in nodes:
+            if n["clickable"] and "الإعدادات" in (n["text"] or ""):
+                log("tap settings row at", n["cx"], n["cy"])
+                adb("shell input tap %d %d" % (n["cx"], n["cy"]))
+                time.sleep(6)
+                shot("m4-settings")
+                break
 
     # subscriptions, the second tab
-    tap(307, 2185, "subs-tab")
+    tap(734, 2185, "subs-tab")
     time.sleep(6)
     shot("m5-subs")
     dump("m5-subs")
