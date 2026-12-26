@@ -105,16 +105,21 @@ def main():
         return
 
     # every extra stays ASCII and space-free: an Arabic title with spaces split the intent line
-    log("player:", adb("shell am start -W -n %s/.Player --es uri %s --es title clip_4s" % (PKG, uri), 180))
+    adb("logcat -c", 60)
+    log("player:", adb("shell am start -W -n %s/.Player --es uri %s --es title clip_2s" % (PKG, uri), 180))
     time.sleep(3)
     log("current activity:", adb("shell dumpsys activity activities | grep -m1 mResumedActivity", 60).strip()[:200])
-    for i, wait in enumerate((4, 3, 4, 6, 8)):
+    for i, wait in enumerate((10, 6, 6, 8)):
         time.sleep(wait)
         ok = shot("p%d-player" % i)
         dump("p%d-player" % i)
         if not alive():
             log("device gone after opening the player")
             break
+    log("== crash buffer ==")
+    log(adb("logcat -d -b crash -t 120", 120)[:4000])
+    log("== app log ==")
+    log(adb("logcat -d -t 400 | grep -iE 'matube|downloader|AndroidRuntime|MediaPlayer|VideoView'", 120)[:4000])
     log("done")
 
 
