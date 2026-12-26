@@ -111,16 +111,19 @@ def main():
     for n in nodes:
         t = (n["text"] or "")
         # the sheet also has "تحميل الترجمة": only the red button is exactly "تحميل"
-        if n["clickable"] and t.strip() == "تحميل":
+        # the sheet's buttons are plain views in the dump: text match only
+        if t.strip() == "تحميل":
             log("tap download:", t[:40], n["cx"], n["cy"])
             adb("shell input tap %d %d" % (n["cx"], n["cy"]))
             tapped = True
             break
     if not tapped:
-        log("no exact button, falling back to its position in the sheet")
-        adb("shell input tap 708 1613")
+        log("no تحميل node, falling back to its position in the sheet")
+        adb("shell input tap 677 1679")
     time.sleep(90)
     shot("v1-after-download")
+    adb("shell input keyevent 4")   # close the sheet if it is still up
+    time.sleep(3)
 
     log("files tab:", adb("shell am start -W -n %s/.Main --es shortcut files" % PKG, 180))
     time.sleep(10)
