@@ -84,6 +84,10 @@ def main():
     for s in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
         adb("shell settings put global %s 0" % s)
     adb("shell settings put global hide_error_dialogs 1")
+    log("root first:", adb("root", 120))
+    time.sleep(3)
+    adb("wait-for-device", 200)
+    log("whoami:", adb("shell whoami", 60))
     log("install matube:", adb("install -r -g " + APK, 500))
     log("install test:", adb("install -r -g " + TAPK, 300))
     log("root:", adb("root", 120))
@@ -146,6 +150,8 @@ def main():
     shot("C-matube-dir")
     texts("C-matube-dir")
 
+    log("crash:", adb("logcat -d -b crash -t 80", 120)[:2000])
+    log("test app log:", adb("shell logcat -d -t 300 | grep -iE 'app.test.mp|AndroidRuntime' | tail -25", 120)[:2500])
     log("mediaplayer logs:", adb("shell logcat -d -t 500 | grep -iE 'MediaPlayer|MPEG4|OMX|CCodec|setDataSource' | tail -25", 120)[:2500])
     log("done")
 
