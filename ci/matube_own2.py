@@ -114,9 +114,12 @@ def main():
     pub = "/sdcard/Movies/matube/clip.mp4"
     adb("shell mkdir -p /sdcard/Movies/matube")
     log("push:", adb("push %s %s" % (CLIP, pub), 180))
+    # the broadcast is ignored on api 31; the content provider's own scan_file is what works
+    log("scan:", adb("shell content call --uri content://media/external/file --method scan_file --arg %s" % pub, 120))
+    time.sleep(3)
     adb('shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://%s' % pub, 120)
     time.sleep(5)
-    rows = adb("shell content query --uri content://media/external/video/media --projection _id:_display_name:owner_package_name", 120)
+    rows = adb("shell content query --uri content://media/external/file --projection _id:_display_name:media_type:relative_path", 120)
     log("rows:", rows.strip()[:500])
     ids = re.findall(r"_id=(\d+)", rows)
     if not ids:
