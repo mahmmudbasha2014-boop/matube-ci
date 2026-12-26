@@ -94,10 +94,11 @@ def main():
     log("push:", adb("push %s /sdcard/Movies/matube/clip.mp4" % CLIP, 180))
     log("scan:", adb('shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Movies/matube/clip.mp4', 120))
     time.sleep(4)
-    q = adb("shell content query --uri content://media/external/video/media --projection _id:_display_name:duration --where \"_display_name='clip.mp4'\"", 120)
-    log("query:", q.strip()[:400])
-    m = re.search(r"_id=(\d+)", q)
-    uri = "content://media/external/video/media/%s" % m.group(1) if m else ""
+    # no --where: the quotes do not survive adb's shell, so read every video row and take the last
+    q = adb("shell content query --uri content://media/external/video/media --projection _id:_display_name", 120)
+    log("query:", q.strip()[:600])
+    ids = re.findall(r"_id=(\d+)", q)
+    uri = "content://media/external/video/media/%s" % ids[-1] if ids else ""
     log("uri:", uri)
     if not uri:
         log("the clip never reached the media store; stopping")
