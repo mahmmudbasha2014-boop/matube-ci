@@ -93,6 +93,8 @@ def main():
     adb("wait-for-device", 400)
     for s in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
         adb("shell settings put global %s 0" % s)
+    # the emulator is slow enough at boot that the launcher ANRs and its dialog covers the screen
+    adb("shell settings put global hide_error_dialogs 1")
     log("install:", adb("install -r -g " + APK, 500))
 
     # root: the emulator is a google_apis image, adbd can restart as root
@@ -117,12 +119,34 @@ def main():
 
     # open the player the way Main.openMedia() does, but from root (the activity is not exported)
     uri = "file://" + dest
-    log("start player:", adb('shell am start -W -n %s/.Player --es uri "%s" --es title "clip.mp4"' % (PKG, uri), 180))
-    for i, wait in enumerate((3, 4, 5, 6)):
+    start = 'shell am start -W -n %s/.Player --es uri "%s" --es title "clip.mp4"' % (PKG, uri)
+    log("start player:", adb(start, 180))
+    time.sleep(3)
+    # clear any system dialog that landed on top (the launcher ANRs on this image)
+    for k in range(3):
+        nodes = dump("d%d-check" % k)
+        hit = None
+        for n in nodes:
+            if "isn't responding" in (n["text"] or "") or "responding" in (n["text"] or ""):
+                hit = n
+                break
+        if hit is None:
+            log("no system dialog on top")
+            break
+        log("dialog on top:", hit["text"][:40])
+        for n in nodes:
+            if (n["text"] or "").strip() in ("Wait", "Close app"):
+                log("tap", n["text"], n["cx"], n["cy"])
+                adb("shell input tap %d %d" % (n["cx"], n["cy"]))
+                break
+        time.sleep(3)
+    # replay from the start so the shots land on frames, not on a finished clip
+    log("restart player:", adb(start, 180))
+    for i, wait in enumerate((2, 2, 2, 3)):
         time.sleep(wait)
         shot("p%d-player" % i)
-        if i in (0, 2):
-            dump("p%d-player" % i)
+        if i == 0:
+            dump("p0-player")
         if not alive():
             log("device gone after opening the clip")
             break
