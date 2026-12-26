@@ -54,12 +54,17 @@ def shot(n):
 
 
 def dump(n):
-    adb("shell uiautomator dump /sdcard/ui.xml", 120)
-    adb("pull /sdcard/ui.xml %s/%s.xml" % (OUT, n), 120)
-    try:
-        root = ET.parse("%s/%s.xml" % (OUT, n)).getroot()
-    except Exception as e:
-        log("xml failed", n, e)
+    root = None
+    for attempt in range(4):
+        adb("shell uiautomator dump /sdcard/ui.xml", 120)
+        adb("pull /sdcard/ui.xml %s/%s.xml" % (OUT, n), 120)
+        try:
+            root = ET.parse("%s/%s.xml" % (OUT, n)).getroot()
+            break
+        except Exception as e:
+            log("xml failed (%d)" % attempt, e)
+            time.sleep(3)
+    if root is None:
         return []
     out = []
     for nd in root.iter("node"):
