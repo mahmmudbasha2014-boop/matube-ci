@@ -114,7 +114,7 @@ def main():
     log("scan:", adb("shell content call --uri content://media/external/file --method scan_file --arg /sdcard/Movies/matube/clip.mp4", 120))
     time.sleep(6)
     rows = adb("shell content query --uri content://media/external/file --projection _id:_display_name:media_type", 120)
-    log("rows:", rows.strip()[:400])
+    log("rows found:", len(rows.splitlines()), "| tail:", rows.strip()[-400:])
     mid = None
     for line in rows.splitlines():
         if "clip.mp4" in line:
