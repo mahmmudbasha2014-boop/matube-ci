@@ -104,13 +104,10 @@ def main():
         log("the clip never reached the media store; stopping")
         return
 
-    # the files tab first: this is what he sees before the player
-    adb("shell am start -W -n %s/.Main" % PKG, 180)
-    time.sleep(12)
-    adb("shell input tap 537 2185")  # قوايم? no: files lives behind the counter; just go to the player
+    # every extra stays ASCII and space-free: an Arabic title with spaces split the intent line
+    log("player:", adb("shell am start -W -n %s/.Player --es uri %s --es title clip_4s" % (PKG, uri), 180))
     time.sleep(3)
-
-    log("player:", adb('shell am start -W -n %s/.Player --es uri "%s" --es title "مقطع اختبار — matube 1.21"' % (PKG, uri), 180))
+    log("current activity:", adb("shell dumpsys activity activities | grep -m1 mResumedActivity", 60).strip()[:200])
     for i, wait in enumerate((4, 3, 4, 6, 8)):
         time.sleep(wait)
         ok = shot("p%d-player" % i)
