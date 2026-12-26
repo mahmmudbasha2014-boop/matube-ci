@@ -119,13 +119,23 @@ def main():
     time.sleep(3)
     adb('shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://%s' % pub, 120)
     time.sleep(5)
-    rows = adb("shell content query --uri content://media/external/file --projection _id:_display_name:media_type:relative_path", 120)
-    log("rows:", rows.strip()[:500])
-    ids = re.findall(r"_id=(\d+)", rows)
-    if not ids:
-        log("the scanner produced no row; stopping")
+    mid = None
+    for attempt in range(4):
+        rows = adb("shell content query --uri content://media/external/file --projection _id:_display_name:owner_package_name", 120)
+        log("rows try %d:" % attempt, rows.strip()[:500])
+        for line in rows.splitlines():
+            if "clip.mp4" in line:
+                mm = re.search(r"_id=(\d+)", line)
+                if mm:
+                    mid = mm.group(1)
+                    break
+        if mid:
+            break
+        time.sleep(4)
+    if not mid:
+        log("the scanner never produced a row for clip.mp4; stopping")
         return
-    mid = ids[-1]
+    log("clip row:", mid)
 
     # make the app the owner of that row, from outside
     adb("shell am force-stop com.android.providers.media.module", 120)
