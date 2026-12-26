@@ -105,21 +105,33 @@ def main():
         return
 
     # every extra stays ASCII and space-free: an Arabic title with spaces split the intent line
+    # .Player is android:exported="false", so it cannot be started from a shell. Go in the way a
+    # person does: the app's own "files" shortcut opens الملفات, and the clip is tapped there.
     adb("logcat -c", 60)
-    log("player:", adb("shell am start -W -n %s/.Player --es uri %s --es title clip_2s" % (PKG, uri), 180))
-    time.sleep(3)
-    log("current activity:", adb("shell dumpsys activity activities | grep -m1 mResumedActivity", 60).strip()[:200])
-    for i, wait in enumerate((10, 6, 6, 8)):
+    log("files tab:", adb("shell am start -W -n %s/.Main --es shortcut files" % PKG, 180))
+    time.sleep(12)
+    shot("f0-files")
+    nodes = dump("f0-files")
+    hit = None
+    for n in nodes:
+        if "clip" in (n["text"] or "").lower():
+            hit = n
+            break
+    if hit is None:
+        log("the clip is not listed in الملفات; stopping")
+        log(adb("logcat -d -t 200 | grep -iE 'matube|downloader|MediaStore'", 120)[:2000])
+        return
+    log("tap the clip:", hit["text"][:40], hit["cx"], hit["cy"])
+    adb("shell input tap %d %d" % (hit["cx"], hit["cy"]))
+    for i, wait in enumerate((8, 5, 6, 8)):
         time.sleep(wait)
-        ok = shot("p%d-player" % i)
+        shot("p%d-player" % i)
         dump("p%d-player" % i)
         if not alive():
-            log("device gone after opening the player")
+            log("device gone after opening the clip")
             break
     log("== crash buffer ==")
-    log(adb("logcat -d -b crash -t 120", 120)[:4000])
-    log("== app log ==")
-    log(adb("logcat -d -t 400 | grep -iE 'matube|downloader|AndroidRuntime|MediaPlayer|VideoView'", 120)[:4000])
+    log(adb("logcat -d -b crash -t 120", 120)[:3000])
     log("done")
 
 
